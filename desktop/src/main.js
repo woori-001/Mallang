@@ -1489,7 +1489,8 @@ function updateSettings(patch) {
   if ('bodyBg' in patch) patch.bodyBg = !!patch.bodyBg;
   if ('titleBold' in patch) patch.titleBold = !!patch.titleBold;
   if ('titleScale' in patch) patch.titleScale = Math.min(170, Math.max(70, Number(patch.titleScale) || 100));
-  const keys = ['skin', 'font', 'fontScale', 'titleScale', 'titleBold', 'calFont', 'calScale', 'peopleFont', 'peopleScale', 'bodyBg', 'alpha', 'sideAlpha', 'showToday', 'showCal', 'showPlan', 'showPeople', 'clockMode', 'clockAlpha', 'clockScale', 'clockDark', 'alarmScale', 'alarmPos', 'foldScale', 'foldHScale', 'memoRound', 'sideDisplay', 'noticeOn', 'pinned', 'autoStart', 'foldDesk', 'foldDeskWhich', 'ckBg', 'ckPl', 'ckFr', 'ckClock'];
+  const keys = ['skin', 'font', 'fontScale', 'titleScale', 'titleBold', 'calFont', 'calScale', 'peopleFont', 'peopleScale', 'bodyBg', 'alpha', 'sideAlpha', 'showToday', 'showCal', 'showPlan', 'showPeople', 'clockMode', 'clockAlpha', 'clockScale', 'clockDark', 'alarmScale', 'alarmPos', 'foldScale', 'foldHScale', 'memoRound', 'sideDisplay', 'noticeOn', 'pinned', 'autoStart', 'foldDesk', 'foldDeskWhich', 'ckBg', 'ckPl', 'ckFr', 'ckClock', 'fChatWin', 'fNoteWin'];
+  for (const k of ['fChatWin', 'fNoteWin']) if (k in patch) patch[k] = !!patch[k];
   if ('noticeOn' in patch) patch.noticeOn = !!patch.noticeOn;
   if ('sideDisplay' in patch) patch.sideDisplay = typeof patch.sideDisplay === 'number' && isFinite(patch.sideDisplay) ? patch.sideDisplay : null;
   if ('foldScale' in patch) patch.foldScale = clampFs(patch.foldScale);
@@ -2356,10 +2357,26 @@ ipcMain.on('update:apply', applyUpdate);
 let cloudKey = null;              // 잠금 열쇠 (메모리에만)
 // 친구 기능 (테스터 계정에만): 서버·잠금은 social-host, 화면은 목록바의 friends.js
 let socialMode = 'idle';
+// 채팅·쪽지를 따로 띄운 창 ('chat:친구id' / 'note:쪽지번호' → 창)
+const socialWins = new Map();
+function openSocialWin(kind, id) {
+  if (!['chat', 'note'].includes(kind) || !/^[0-9a-f-]{1,40}$/i.test(String(id))) return;
+  const key = kind + ':' + id;
+  const old = socialWins.get(key);
+  if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
+  const wa = workArea(), n = socialWins.size;
+  const w = new BrowserWindow({ ...baseWinOpts, resizable: true, minimizable: true, skipTaskbar: false, width: 400, height: kind === 'chat' ? 640 : 560, minWidth: 320, minHeight: 360,
+    x: Math.round(wa.x + wa.width - SIDE_W - 420 - n * 24), y: Math.round(wa.y + 80 + n * 24), title: kind === 'chat' ? '말랑메모 채팅' : '말랑메모 쪽지', alwaysOnTop: false });
+  w.removeMenu();
+  w.once('ready-to-show', () => { w.show(); w.focus(); });
+  w.on('closed', () => socialWins.delete(key));
+  socialWins.set(key, w);
+  w.loadFile(R('friendwin.html'), { query: { kind, id: String(id) } });
+}
 var social = SocialHost({   // var: 위쪽 함수(touch·markEvent)가 먼저 불려도 안전하게
   holder: () => holder, getKey: () => cloudKey, store: () => store,
-  sendToUi: (ch, payload) => { if (side && !side.isDestroyed()) side.webContents.send(ch, payload); },
-  uiOpen: () => socialMode !== 'idle' && side && !side.isDestroyed() && side.isFocused(),
+  sendToUi: (ch, payload) => { for (const w of [side, ...socialWins.values()]) if (w && !w.isDestroyed()) w.webContents.send(ch, payload); },
+  uiOpen: () => (socialMode !== 'idle' && side && !side.isDestroyed() && side.isFocused()) || [...socialWins.values()].some((w) => !w.isDestroyed() && w.isFocused()),
   notify: (title, body) => {
     try {
       if (!Notification.isSupported()) return;
@@ -2381,6 +2398,8 @@ var social = SocialHost({   // var: 위쪽 함수(touch·markEvent)가 먼저 �
 });
 ipcMain.handle('social:call', async (e, name, args) => {
   if (name === 'mode') socialMode = ['room', 'open'].includes(args && args[0]) ? args[0] : 'idle';
+  if (name === 'popOut') { openSocialWin(args && args[0], args && args[1]); return { r: true }; }
+  if (name === 'openDate') { if (side && !side.isDestroyed() && typeof (args && args[0]) === 'string') side.webContents.send('cmd', { type: 'openDate', k: args[0] }); return { r: true }; }
   if (name === 'bot') {
     if (!holder.session) return { r: null };
     try {

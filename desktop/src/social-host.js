@@ -11,7 +11,7 @@ module.exports = function SocialHost(o) {
   function snap() {
     if (!E) return { ok: false, ready: false };
     const strip = (x) => { const { body, ...rest } = x; return rest; };
-    return { ok: E.S.ok, ready: E.S.ready, admin: E.S.admin, open: E.S.open, me: forUid,
+    return { ok: E.S.ok, ready: E.S.ready, admin: E.S.admin, open: E.S.open, me: forUid, username: E.S.username || '', avatar: E.S.avatar || '',
       friends: [...E.S.friends.values()], msgs: [...E.S.msgs.values()].map(strip), shares: [...E.S.shares.values()].map(strip) };
   }
   async function start() {
@@ -112,7 +112,7 @@ module.exports = function SocialHost(o) {
   }
 
   // ── 목록바에서 부르는 것 ──
-  const CALLS = ['poll', 'friendRequest', 'friendRespond', 'friendRemove', 'send', 'markRead', 'readOne', 'hide', 'shareCreate', 'shareUpdate', 'shareRespond', 'shareSeen', 'shareEnd', 'admin'];
+  const CALLS = ['poll', 'friendRequest', 'friendRespond', 'friendRemove', 'send', 'markRead', 'readOne', 'hide', 'shareCreate', 'shareUpdate', 'shareRespond', 'shareSeen', 'shareEnd', 'admin', 'setAvatar'];
   async function call(name, args) {
     args = Array.isArray(args) ? args : [];
     if (name === 'init') { await start(); return { r: null, snap: snap() }; }

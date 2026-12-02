@@ -1302,6 +1302,7 @@
   api.onCmd((c) => {
     if (c.type === 'open') { open(); api.sideFocus(); }
     if (c.type === 'openFriends' && FR && FR.isOn()) { open(); api.sideFocus(); view = 'friends'; renderAll(); }
+    if (c.type === 'openDate' && /^\d{4}-\d{2}-\d{2}$/.test(c.k || '')) { const p = c.k.split('-').map(Number); sel = c.k; calY = p[0]; calM = p[1] - 1; view = 'cal'; open(); api.sideFocus(); renderAll(); }
     if (c.type === 'planner') { body.classList.toggle('plOpen', !!c.open); $('ptab').setAttribute('aria-expanded', String(!!c.open)); }
   });
   // 주간 플래너 탭
@@ -1315,7 +1316,7 @@
     const S2 = { ok: false, ready: false, admin: false, open: false, friends: new Map(), msgs: new Map(), shares: new Map() };
     const load = (sn) => {
       if (!sn) return;
-      S2.ok = !!sn.ok; S2.ready = !!sn.ready; S2.admin = !!sn.admin; S2.open = !!sn.open;
+      S2.ok = !!sn.ok; S2.ready = !!sn.ready; S2.admin = !!sn.admin; S2.open = !!sn.open; S2.username = sn.username || ''; S2.avatar = sn.avatar || '';
       S2.friends = new Map((sn.friends || []).map((f) => [f.uid, f]));
       S2.msgs = new Map((sn.msgs || []).map((m) => [m.id, m]));
       S2.shares = new Map((sn.shares || []).map((x) => [x.id, x]));
@@ -1329,7 +1330,7 @@
     });
     const call = async (name, ...args) => { const r = await api.socialCall(name, args); if (r && r.snap) load(r.snap); return r ? r.r : null; };
     const sharesOf = (kind, ref) => [...S2.shares.values()].filter((x) => x.out && x.kind === kind && x.owner_ref === ref && (x.status === 'pending' || x.status === 'accepted'));
-    const names = ['friendRequest', 'friendRespond', 'friendRemove', 'send', 'markRead', 'readOne', 'hide', 'shareCreate', 'shareUpdate', 'shareRespond', 'shareSeen', 'shareEnd', 'admin'];
+    const names = ['friendRequest', 'friendRespond', 'friendRemove', 'send', 'markRead', 'readOne', 'hide', 'shareCreate', 'shareUpdate', 'shareRespond', 'shareSeen', 'shareEnd', 'admin', 'setAvatar'];
     const eng = { S: S2, init: async () => { await call('init'); return S2; }, poll: () => call('poll'), sharesOf, pushOwned: async () => null };
     for (const n of names) eng[n] = (...a) => call(n, ...a);
     return eng;
@@ -1354,6 +1355,9 @@
       showTab: (on) => { $('fTab').hidden = !on; },
       badgeEl: () => $('fTab').querySelector('.tbadge'),
       callBot: (b) => api.socialCall('bot', [b]).then((r) => (r ? r.r : null)),
+      popOut: (k, id) => api.socialCall('popOut', [k, id]),
+      pref: (k) => !!(S && S.settings && S.settings[k === 'chatWin' ? 'fChatWin' : 'fNoteWin']),
+      setPref: (k, v) => { const key = k === 'chatWin' ? 'fChatWin' : 'fNoteWin'; if (S) S.settings[key] = !!v; api.setSettings({ [key]: !!v }); if (view === 'friends') FR.render(); },
       data: {
         memos: () => (S.memos || []).map((m) => ({ uid: m.uid, title: m.title, mt: m.updated || m.created || 0, data: memoDataPc(m) })),
         memo: (uid) => { const m = (S.memos || []).find((x) => x.uid === uid); return m ? { uid, title: m.title, mt: m.updated || 0, data: memoDataPc(m) } : null; },

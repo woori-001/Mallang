@@ -25,6 +25,8 @@
     check: svg('<path d="M5 12l4 4 10-10"/>', 14, 3.4),
     unfriend: svg('<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20a6.5 6.5 0 0 1 13 0M16 11h6"/>', 19, 2),
     block: svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 19, 2),
+    pop: svg('<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>', 18, 2),
+    x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.2),
     search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'),
     share: svg('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19a5 5 0 0 1 10 0M13.5 18.5a4 4 0 0 1 7 0"/>', 17, 2),
   };
@@ -34,7 +36,17 @@
   const avColor = (u) => { let h = 0; for (const ch of String(u)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AVC[h % AVC.length]; };
   const fr = (uid) => (E && E.S.friends.get(uid)) || null;
   const nameOf = (f) => (!f ? '알 수 없음' : f.bot ? '말랑봇' : f.username);
-  const av = (f, cls) => '<span class="fAv' + (cls ? ' ' + cls : '') + '" style="--c:' + avColor(f ? f.username : '?') + '">' + esc(f && f.bot ? '봇' : ((f && f.username) || '?').slice(0, 1).toUpperCase()) + '</span>';
+  // 프로필 사진: 말랑이(m:이름) · 이모지(e:😊) · 없으면 아이디 첫 글자
+  const MALLANG = [['peach', 'bunny-3d-peach.png', '피치'], ['sky', 'bunny-3d-sky.png', '하늘'], ['lemon', 'bunny-3d-lemon.png', '레몬'], ['forest', 'bunny-3d-forest.png', '숲'], ['aurora', 'bunny-3d-aurora.png', '오로라'], ['xmas', 'bunny-3d-xmas.png', '크리스마스'], ['halloween', 'bunny-3d-halloween.png', '할로윈'], ['basic', 'bunny.png', '기본'], ['draw', 'bunny-draw.svg', '드로잉']];
+  const EMOJI = ['🐰', '🐻', '🐱', '🐶', '🦊', '🐼', '🐨', '🐯', '🐷', '🐸', '🐥', '🐧', '🦄', '🐹', '🐳', '🐙', '🌸', '🌷', '🌻', '🍑', '🍓', '🍀', '⭐', '🌙', '☁️', '🌈', '🎀', '💜', '☕', '🍰'];
+  const avFace = (avatar, fallback, bot) => {
+    const a = String(avatar || '');
+    if (a.startsWith('m:')) { const m = MALLANG.find((x) => x[0] === a.slice(2)); if (m) return '<img src="' + m[1] + '" alt="" draggable="false">'; }
+    if (a.startsWith('e:')) return '<i class="em">' + esc(a.slice(2)) + '</i>';
+    return esc(bot ? '봇' : String(fallback || '?').slice(0, 1).toUpperCase());
+  };
+  const av = (f, cls) => { const a = (f && f.avatar) || (f && f.bot ? 'm:peach' : ''); return '<span class="fAv' + (cls ? ' ' + cls : '') + (a ? ' pic' : '') + '" style="--c:' + avColor(f ? f.username : '?') + '">' + avFace(a, f && f.username, f && f.bot) + '</span>'; };
+  const meF = () => ({ username: (E && E.S.username) || (X && X.username && X.username()) || '나', avatar: E && E.S.avatar, bot: false });
   const who = (f) => '<b>' + esc(nameOf(f)) + '</b>' + (f && f.bot ? '<i class="tTag">테스트</i>' : '');
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   function when(iso) {
@@ -61,6 +73,7 @@
     if (!eng.S.ok || !eng.S.ready) { showTab(); return; }
     E = eng; on = true;
     showTab();
+    if (X.standalone) { await E.poll().catch(() => {}); if (X.standalone.kind === 'chat') openRoom(X.standalone.id, true); else openNote(+X.standalone.id, true); }
     tick(true);
   }
   function stop() { clearTimeout(timer); timer = 0; on = false; closeAll(); showTab(); }
@@ -95,11 +108,11 @@
     for (const m of ch.msgs) {
       if (m.out || m.read_at || m.hidden || Date.parse(m.created_at) < started - 5000 || toasted.has(m.id)) continue;
       toasted.add(m.id);
-      if (room === m.other && m.kind === 'chat' && document.visibilityState === 'visible') continue;
+      if (X.standalone || (room === m.other && m.kind === 'chat' && document.visibilityState === 'visible')) continue;
       const f = fr(m.other);
       X.toast(nameOf(f) + (m.kind === 'note' ? '님이 쪽지를 보냈어요' : ': ' + String((m.data && (m.data.card ? '함께 보기를 보냈어요' : m.data.x)) || '').slice(0, 40)));
     }
-    for (const s of ch.shares) if (!s.out && s.status === 'pending' && Date.parse(s.created_at) > started - 5000 && !toasted.has('s' + s.id)) { toasted.add('s' + s.id); X.toast(nameOf(fr(s.other)) + '님이 ' + (s.kind === 'memo' ? '메모' : '일정') + '를 함께 보자고 해요'); }
+    for (const s of ch.shares) if (!X.standalone && !s.out && s.status === 'pending' && Date.parse(s.created_at) > started - 5000 && !toasted.has('s' + s.id)) { toasted.add('s' + s.id); X.toast(nameOf(fr(s.other)) + '님이 ' + (s.kind === 'memo' ? '메모' : '일정') + '를 함께 보자고 해요'); }
     badge();
     if (room) renderRoom(true);
     else if (noteOpen == null && X.view() === 'friends' && !typingIn($('vFriends'))) render();
@@ -164,7 +177,9 @@
     const list = [...E.S.friends.values()];
     const acc = list.filter((f) => f.status === 'accepted').sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const reqIn = pendingIn(), reqOut = list.filter((f) => f.status === 'pending' && f.mine), blocked = list.filter((f) => f.status === 'blocked');
-    let h = '<div class="fAdd"><label class="search">' + IC.search + '<span class="sr">친구 아이디</span><input id="fAddIn" placeholder="친구 아이디로 추가" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button id="fAddGo" class="smallPrimary" type="button">추가</button></div>';
+    let h = '<button class="meRow" type="button" data-act="myAv">' + av(meF()) + '<span class="fWho"><b>' + esc(meF().username) + '</b><span>내 프로필 사진 바꾸기</span></span><span class="rbGo">›</span></button>' +
+      (X.popOut ? '<div class="winPref"><button type="button" class="toggle mini" data-act="prefChat" aria-pressed="' + !!X.pref('chatWin') + '"><span>채팅은 새 창으로</span><span class="track"><span class="knob"></span></span></button><button type="button" class="toggle mini" data-act="prefNote" aria-pressed="' + !!X.pref('noteWin') + '"><span>쪽지는 새 창으로</span><span class="track"><span class="knob"></span></span></button></div>' : '') +
+      '<div class="fAdd"><label class="search">' + IC.search + '<span class="sr">친구 아이디</span><input id="fAddIn" placeholder="친구 아이디로 추가" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button id="fAddGo" class="smallPrimary" type="button">추가</button></div>';
     const news = sharesIn().map((s) => '<div class="fCard fNote" data-sid="' + s.id + '"><div class="fRow" style="padding:0">' + av(fr(s.other), 'sm') + '<div class="fWho"><div class="t">' + who(fr(s.other)) + '님이 ' + (s.kind === 'memo' ? '메모' : '일정') + '를 함께 보자고 해요</div></div><span class="fTime">' + when(s.created_at) + '</span></div>' +
       '<div class="fDiff"><div class="dh">' + chip(s.kind === 'memo' ? 'memo' : 'cal') + '<b>' + esc(shareTitle(s)) + '</b></div><div class="dl"><em></em><span class="pvx">' + esc(shareSub(s)) + '</span></div></div>' +
       '<div class="fBtns"><button class="fMini" type="button" data-act="shNo">거절</button><button class="fMini go" type="button" data-act="shYes">받기</button></div></div>').join('') +
@@ -229,6 +244,8 @@
       else if (act === 'apply') return applyChange(sid);
       else if (act === 'keep') { const s = E.S.shares.get(sid); if (s) { await E.shareSeen(sid, s.ver); X.toast('내 것은 그대로 둘게요'); } }
       else if (act === 'shEnd') { if (await X.ask('함께 보기를 그만할까요?', '친구에게 이미 간 내용은 친구 쪽에 그대로 남고, 앞으로 바뀌는 내용만 더 가지 않아요.', '그만 보기')) await E.shareEnd(sid); }
+      else if (act === 'myAv') return avatarPicker();
+      else if (act === 'prefChat' || act === 'prefNote') { const k = act === 'prefChat' ? 'chatWin' : 'noteWin'; X.setPref(k, !X.pref(k)); }
       else if (act === 'botAdd') { const r = await E.friendRequest('mallang_bot'); if (r && (r.ok || r.error === 'pending')) { X.toast('말랑봇에게 친구 요청을 보냈어요'); callBot({ action: 'tick' }); } else X.toast(SC.errText(r)); }
     } finally { b.disabled = false; }
     await E.poll().catch(() => {});
@@ -257,6 +274,17 @@
       if (m === 'remove' && await X.ask('친구를 끊을까요?', nameOf(f) + '님과 함께 보던 메모·일정도 끝나요. 이미 받은 내용은 각자에게 남아요.', '친구 끊기')) { await E.friendRemove(uid, false); X.toast('친구를 끊었어요'); }
       if (m === 'block' && await X.ask('차단할까요?', '친구 관계와 함께 보기가 끝나고, 서로 요청·메시지를 보낼 수 없어요.', '차단')) { await E.friendRemove(uid, true); X.toast('차단했어요'); }
       await E.poll().catch(() => {}); render();
+    });
+  }
+  function avatarPicker() {
+    const cur = (E.S.avatar || '');
+    sheet('<div class="shd">' + av(meF()) + '<div><h4>프로필 사진</h4><p class="sub">친구들에게 이렇게 보여요</p></div></div>' +
+      '<div class="fH" style="margin:14px 4px 6px">말랑이</div><div class="avGrid">' + MALLANG.map((m) => '<button type="button" class="avOpt mal' + (cur === 'm:' + m[0] ? ' on' : '') + '" data-m="m:' + m[0] + '" title="' + m[2] + '"><img src="' + m[1] + '" alt="' + m[2] + '"></button>').join('') + '</div>' +
+      '<div class="fH" style="margin:14px 4px 6px">이모지</div><div class="avGrid em">' + EMOJI.map((e) => '<button type="button" class="avOpt' + (cur === 'e:' + e ? ' on' : '') + '" data-m="e:' + e + '">' + e + '</button>').join('') + '</div>' +
+      '<button type="button" class="avOpt plain' + (!cur ? ' on' : '') + '" data-m="">' + av({ username: meF().username }) + '<span>아이디 첫 글자로 (기본)</span></button>', async (v) => {
+      const r = await E.setAvatar(v);
+      X.toast(r && r.ok ? '프로필 사진을 바꿨어요' : '잠시 후 다시 해 주세요');
+      render();
     });
   }
   function botTools() {
@@ -440,10 +468,11 @@
   }
 
   // ───────── 채팅방 ─────────
-  function openRoom(uid) {
+  function openRoom(uid, here) {
+    if (!here && X.popOut && X.pref('chatWin')) { X.popOut('chat', uid); return; }
     closeAll();
     room = uid;
-    layer().insertAdjacentHTML('beforeend', '<div class="fRoom" id="fRoom" role="dialog" aria-modal="true"><div class="rTop"><button class="iconBtn" type="button" data-r="back" aria-label="뒤로">' + IC.back + '</button>' + av(fr(uid)) + '<div class="fWho">' + who(fr(uid)) + '<span>@' + esc((fr(uid) || {}).username) + '</span></div></div><div class="rBody" id="rBody"></div>' +
+    layer().insertAdjacentHTML('beforeend', '<div class="fRoom" id="fRoom" role="dialog" aria-modal="true"><div class="rTop"><button class="iconBtn" type="button" data-r="back" aria-label="' + (X.standalone ? '닫기' : '뒤로') + '">' + (X.standalone ? IC.x : IC.back) + '</button>' + av(fr(uid)) + '<div class="fWho">' + who(fr(uid)) + '<span>@' + esc((fr(uid) || {}).username) + '</span></div>' + (X.popOut && !X.standalone ? '<button class="iconBtn" type="button" data-r="pop" aria-label="새 창으로" title="새 창으로 떼어 내기">' + IC.pop + '</button>' : '') + '</div><div class="rBody" id="rBody"></div>' +
       '<div class="rIn"><div class="attMenu" id="attMenu" hidden><button type="button" data-r="attEv">' + chip('cal', 'md') + '<span><b>일정 함께 보기</b><small>고치면 친구에게 알려 줘요</small></span></button><button type="button" data-r="attMemo">' + chip('memo', 'md') + '<span><b>메모 함께 보기</b><small>고치면 친구에게 알려 줘요</small></span></button></div>' +
       '<button class="fIb" type="button" data-r="plus" aria-label="일정·메모 보내기">' + IC.plus + '</button><textarea id="rText" rows="1" placeholder="메시지 보내기" maxlength="2000"></textarea><button class="fIb send" type="button" data-r="send" aria-label="보내기">' + IC.send + '</button></div></div>');
     history.pushState({ fRoom: true }, '');
@@ -493,6 +522,7 @@
     if (!b) return;
     const r = b.dataset.r, card = b.closest('[data-sid]'), sid = card && card.dataset.sid;
     if (r === 'back') return closeRoom();
+    if (r === 'pop') { const u = room; closeRoom(); X.popOut('chat', u); return; }
     if (r === 'send') return sendChat();
     if (r === 'plus') { menu.hidden = !menu.hidden; return; }
     if (r === 'attEv') { menu.hidden = true; return pickEvent(room); }
@@ -520,6 +550,7 @@
     botTouch(room);
   }
   function closeRoom(silent) {
+    if (X.standalone) { window.close(); return; }
     const r = $('fRoom'); if (!r) return;
     r.remove(); room = null; document.body.classList.remove('noScroll');
     if (!silent && history.state && history.state.fRoom) history.back();
@@ -549,13 +580,14 @@
   }
 
   // ───────── 쪽지 ─────────
-  function openNote(id) {
+  function openNote(id, here) {
     const m = E.S.msgs.get(id); if (!m) return;
+    if (!here && X.popOut && X.pref('noteWin')) { X.popOut('note', id); E.readOne(id).then(() => badge()).catch(() => {}); return; }
     closeAll();
     noteOpen = id;
     const f = fr(m.other), d = m.data || { t: '(열 수 없는 쪽지)', x: '' };
     const att = d.att && d.att.data;
-    layer().insertAdjacentHTML('beforeend', '<div class="fRoom" id="fRoom" role="dialog" aria-modal="true"><div class="rTop"><button class="iconBtn" type="button" data-n="back" aria-label="뒤로">' + IC.back + '</button><div class="fWho"><b>' + (m.out ? '보낸 쪽지' : '받은 쪽지') + '</b></div><button class="textBtn" type="button" data-n="del">지우기</button></div>' +
+    layer().insertAdjacentHTML('beforeend', '<div class="fRoom" id="fRoom" role="dialog" aria-modal="true"><div class="rTop"><button class="iconBtn" type="button" data-n="back" aria-label="' + (X.standalone ? '닫기' : '뒤로') + '">' + (X.standalone ? IC.x : IC.back) + '</button><div class="fWho"><b>' + (m.out ? '보낸 쪽지' : '받은 쪽지') + '</b></div>' + (X.popOut && !X.standalone ? '<button class="iconBtn" type="button" data-n="pop" aria-label="새 창으로" title="새 창으로 떼어 내기">' + IC.pop + '</button>' : '') + '<button class="textBtn" type="button" data-n="del">지우기</button></div>' +
       '<div class="noteView"><div class="paper"><div class="fRow" style="padding:0 0 12px">' + av(f) + '<div class="fWho">' + (m.out ? '<span>받는 사람</span>' : '') + who(f) + '<span>@' + esc(f && f.username) + '</span></div><span class="fTime">' + when(m.created_at) + '</span></div>' +
       '<h3>' + esc(d.t || '제목 없음') + '</h3><div class="meta">' + dayLabel(m.created_at) + (m.out ? ' · ' + (m.read_at ? '읽음' : '아직 안 읽음') : '') + '</div><div class="bd">' + esc(d.x || '') + '</div>' +
       (att ? '<div class="memoAtt"><div class="k">' + chip('memo', 'xs') + '함께 보낸 메모</div><div class="tt">' + esc(att.title || '제목 없음') + '</div>' + (att.type === 'check' ? '<ul class="ck3">' + (att.items || []).slice(0, 12).map((x) => '<li class="' + (x.d ? 'd' : '') + '">' + esc(x.t) + '</li>').join('') + '</ul>' : '<div class="pv">' + esc(String(att.text || '').slice(0, 300)) + '</div>') + '</div>' : '') +
@@ -566,12 +598,14 @@
     $('fRoom').onclick = async (e) => {
       const b = e.target.closest('[data-n]'); if (!b) return;
       if (b.dataset.n === 'back') return closeNote();
-      if (b.dataset.n === 'reply') { closeNote(true); return compose(m.other, 'Re: ' + (d.t || '')); }
+      if (b.dataset.n === 'pop') { closeNote(); X.popOut('note', id); return; }
+      if (b.dataset.n === 'reply') { if (!X.standalone) closeNote(true); return compose(m.other, 'Re: ' + (d.t || '')); }
       if (b.dataset.n === 'save') { b.disabled = true; await writeLocal({ kind: 'memo', recip_ref: null }, att); X.toast('내 메모에 저장했어요'); b.textContent = '저장했어요'; return; }
       if (b.dataset.n === 'del' && await X.ask('쪽지를 지울까요?', '내 쪽에서만 지워져요.', '지우기')) { await E.hide(id); closeNote(); }
     };
   }
   function closeNote(silent) {
+    if (X.standalone) { window.close(); return; }
     const r = $('fRoom'); if (!r) return;
     r.remove(); noteOpen = null; document.body.classList.remove('noScroll');
     if (!silent && history.state && history.state.fRoom) history.back();

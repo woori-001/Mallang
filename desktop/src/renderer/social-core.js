@@ -66,6 +66,7 @@
     async function init() {
       const r = await rpc('mallang_social_me');
       S.ok = !!(r && r.ok); S.admin = !!(r && r.admin); S.open = !!(r && r.open);
+      S.username = (r && r.username) || ''; S.avatar = (r && r.avatar) || '';
       if (!S.ok) return S;
       let k = r.key;
       if (!k) {
@@ -94,7 +95,7 @@
           const old = S.friends.get(f.uid);
           if (old && old.pub !== f.pub) pk.delete(f.uid);
           nf.set(f.uid, f);
-          if (!old || old.status !== f.status || old.pub !== f.pub) ch.friends = true;
+          if (!old || old.status !== f.status || old.pub !== f.pub || old.avatar !== f.avatar) ch.friends = true;
         }
         if (nf.size !== S.friends.size) ch.friends = true;
         S.friends = nf;
@@ -184,9 +185,10 @@
       const js = JSON.stringify(data);
       for (const s of sharesOf(kind, ref)) if (JSON.stringify(s.data) !== js) await shareUpdate(s.id, data, ref);
     }
+    const setAvatar = (av) => rpc('mallang_social_set_avatar', { p_avatar: av || null }).then((r) => { if (r && r.ok) S.avatar = av || ''; return r; });
     const admin = (action, username) => rpc('mallang_social_admin', { p_action: action, p_username: username || null });
 
-    return { S, init, poll, friendRequest, friendRespond, friendRemove, send, markRead, readOne, hide, shareCreate, shareUpdate, shareRespond, shareSeen, shareEnd, sharesOf, pushOwned, admin };
+    return { S, init, poll, friendRequest, friendRespond, friendRemove, send, markRead, readOne, hide, shareCreate, shareUpdate, shareRespond, shareSeen, shareEnd, sharesOf, pushOwned, admin, setAvatar };
   }
 
   const ERR = {

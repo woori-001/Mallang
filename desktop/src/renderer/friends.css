@@ -235,3 +235,22 @@ body.noScroll { overflow: hidden; }
 #vFriends { min-width: 0; overflow-x: hidden; }
 .ev:has(.evsh) { gap: 5px; }
 .ev:has(.evsh) .evr { width: 54px; font-size: 12px; }
+/* 말풍선 폭: 글자가 한 줄에 한 자씩 꺾이지 않게 */
+.mine, .theirs { width: 100%; max-width: 100%; }   /* 줄 전체 폭 → 말풍선 최대 폭(78%)이 화면 기준이 됨 */
+.bcol { max-width: min(78%, 520px); }
+.bub { max-width: 100%; width: fit-content; word-break: keep-all; overflow-wrap: anywhere; }
+.mine .bub { margin-left: auto; }
+/* 프로필 사진 */
+.fAv.pic { background: color-mix(in srgb, var(--c) 12%, #fff); overflow: hidden; }
+.fAv img { width: 118%; height: 118%; object-fit: contain; transform: translateY(6%); pointer-events: none; }
+.fAv .em { font-style: normal; font-size: 1.35em; line-height: 1; }
+.meRow { display: flex; align-items: center; gap: 12px; width: 100%; border: none; border-radius: 20px; padding: 10px 14px; margin-bottom: 12px; background: rgba(var(--glass), .7); box-shadow: 0 4px 12px rgba(70, 60, 150, .08); color: var(--ink); text-align: left; font: inherit; }
+.meRow .fWho b { font-size: 15px; }
+.meRow .rbGo { font-size: 22px; color: var(--sub); }
+.avGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.avGrid.em { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.avOpt { min-width: 0; aspect-ratio: 1; border: none; border-radius: 16px; background: rgba(var(--glass), .9); box-shadow: inset 0 0 0 1px rgba(120, 110, 160, .16); font-size: 24px; display: flex; align-items: center; justify-content: center; padding: 4px; overflow: hidden; }
+.avOpt img { width: 100%; height: 100%; object-fit: contain; }
+.avOpt.on { box-shadow: inset 0 0 0 2.5px var(--a1); background: color-mix(in srgb, var(--a1) 10%, rgb(var(--glass))); }
+.avOpt.plain { aspect-ratio: auto; width: 100%; justify-content: flex-start; gap: 10px; margin-top: 12px; padding: 8px 12px; font-size: 14px; color: var(--ink); }
+.winPref { display: flex; flex-direction: column; gap: 2px; margin: -4px 2px 10px; }

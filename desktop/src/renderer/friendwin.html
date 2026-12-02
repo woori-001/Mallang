@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>말랑메모</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="skins.css">
+<link rel="stylesheet" href="friends.css">
+<link rel="stylesheet" href="friends-pc.css">
+</head>
+<body class="fwin">
+<section id="vFriends" hidden></section>
+<div id="fToast" class="fToast" role="status" aria-live="polite"></div>
+<div id="sConfirm" class="sconfirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="scTitle" aria-describedby="scDesc">
+  <div class="scbox">
+    <div id="scTitle" class="sctitle"></div>
+    <div id="scDesc" class="scdesc"></div>
+    <div class="scbtns">
+      <button id="scNo" class="scno" type="button">취소</button>
+      <button id="scYes" class="scyes" type="button"></button>
+    </div>
+  </div>
+</div>
+<script src="common.js"></script>
+<script src="cloud-core.js"></script>
+<script src="social-core.js"></script>
+<script src="friends.js"></script>
+<script src="friendwin.js"></script>
+</body>
+</html>
