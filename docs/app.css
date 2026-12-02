@@ -746,3 +746,6 @@ html.dark .day.hasbg:not(.sel) { background: color-mix(in srgb, var(--dbg) 32%, 
 .ciRow span { display: flex; flex-direction: column; min-width: 0; }
 .ciRow small { color: var(--sub); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ciRange { flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--line-soft); padding: 0 8px; font-size: 14px; background: rgba(var(--glass), .8); color: var(--ink); }
+html, body { overflow-x: clip; }   /* 꾸밈 그림이 화면 밖으로 나가도 옆으로 밀리지 않게 */
+.peopleTop .search { min-width: 0; }
+.peopleTop .search input { min-width: 0; width: 100%; }

@@ -26,6 +26,8 @@
     right: icon('<path d="M9 5l7 7-7 7"/>', 16, 2.2),
     x: icon('<path d="M6 6l12 12M18 6L6 18"/>', 16, 2.2),
     plan: icon('<rect x="3.5" y="4.5" width="17" height="16" rx="4"/><path d="M3.5 9.5h17M8 3v3M16 3v3M7.5 13.5l1.6 1.6 3-3M14 14h3M7.5 18h9"/>'),
+    friends: icon('<path d="M4 5.5h16v11H10l-4.5 3.5v-3.5H4z"/><path d="M12 13.6s-3.2-1.9-3.2-4.1a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 2.2-3.2 4.1-3.2 4.1z"/>'),
+    share: icon('<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19a5 5 0 0 1 10 0M13.5 18.5a4 4 0 0 1 7 0"/>', 20, 2),
     people: icon('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.2a5 5 0 0 1 3 5.3"/>'),
     check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'
   };
@@ -288,6 +290,8 @@
       if (!(await ask('로그아웃할까요?', desc, '로그아웃'))) return;
     }
     clearTimeout(syncT);
+    if (window.MallangFriends) window.MallangFriends.stop();
+    friendsFor = null;
     try { await kv('del', 'key'); } catch (e) { /* 무시 */ }
     key = null; holder.session = null;
     const name = session && session.username;
@@ -367,6 +371,7 @@
       if (list.length) st.events[item.id] = list.map((e) => {
         const o = { t: String(e.t || ''), title: String(e.title || ''), c: EVENT_COLORS[e.c] ? e.c : 'lav' };
         if (['d', 'wd', 'w', 'm', 'y'].includes(e.r)) { o.r = e.r; if (Array.isArray(e.x)) o.x = e.x.filter((k) => typeof k === 'string'); }
+        if (typeof e.sid === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(e.sid)) o.sid = e.sid;   // 친구와 함께 보는 일정 표시
         return o;
       });
       else delete st.events[item.id];
@@ -479,12 +484,14 @@
     m.dirty = true;
     saveState();
     scheduleSync();
+    if (window.MallangFriends) window.MallangFriends.onMemo(m);
   }
   function markEvent(k) {
     const prev = st.evMeta[k] || {};
     st.evMeta[k] = { mt: Math.max(Date.now(), (prev.mt || 0) + 1), dirty: true };
     saveState();
     scheduleSync();
+    if (window.MallangFriends) window.MallangFriends.onEvents(k);
   }
   // 달력 꾸미기 고친 달 표시 (mk = 'YYYY-MM')
   function markDeco(mk) {
@@ -547,9 +554,27 @@
   function showApp() {
     $('auth').hidden = true;
     $('app').hidden = false;
+    friendsStart();
     const m = /^#date=(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
     if (m) { history.replaceState(null, '', location.pathname + location.search); openDate(m[1]); return; }
     render();
+  }
+  // 친구 기능 (테스터 계정에만 보임) — friends.js에 도구를 넘겨줌
+  let friendsFor = null;
+  function friendsStart() {
+    if (!window.MallangFriends || !holder.session || !key) return;
+    const who = holder.session.userId;
+    if (friendsFor === who) return;
+    friendsFor = who;
+    window.MallangFriends.setup({
+      holder, getKey: () => key, st: () => st, view: () => view,
+      setView: (v) => { view = v; render(); }, render: () => render(),
+      touch, markEvent, contentOf, toast, ask, esc, dateKey, EVENT_COLORS,
+      openEditor: (u) => openEditor(u), openDate: (k) => openDate(k),
+      repeatName: (r) => (r ? window.M.REPEAT_NAME[r] || r : '안 함'),
+      username: () => (session && session.username) || '',
+      idle: () => $('editor').hidden && $('confirm').hidden && !document.querySelector('.evSheet.in')
+    }).then(() => { if (view === 'cal') renderEvents(); if (view === 'set') renderSet(); });
   }
   // 홈 화면 위젯에서 누른 날짜(달)로 달력 열기 — 안드로이드 앱이 불러줌
   function openDate(k) {
@@ -582,6 +607,7 @@
     $('vPeople').hidden = view !== 'people';
     $('vPlan').hidden = view !== 'plan';
     $('vSet').hidden = view !== 'set';
+    $('vFriends').hidden = view !== 'friends';
     $('fab').hidden = view !== 'memos';
     renderSync();
     if (view === 'memos') renderMemos();
@@ -590,6 +616,7 @@
     if (view === 'set') renderSet();
     if (view === 'people') renderPeople();
     if (view === 'plan') renderPlan();
+    if (window.MallangFriends) { if (view === 'friends') window.MallangFriends.render(); else window.MallangFriends.leaveView(); }
     if (view !== 'people' && peopleEditing) setPeopleEdit(false);
   }
 
@@ -599,6 +626,7 @@
     return m.text || '';
   }
   let shown = [];
+  const ftag = (u) => (window.MallangFriends ? window.MallangFriends.memoTag(u) : '');
   function renderMemos() {
     const sk = skin();
     const lower = q.toLowerCase();
@@ -618,7 +646,7 @@
       // 접기·펴기 (기본은 접힘 = 제목만, 찾는 중에는 펼쳐서)
       const open = !!q || !!(prefs.mOpen && prefs.mOpen[m.uid]);
       return '<button class="memo' + (open ? '' : ' mFolded') + '" type="button" data-uid="' + esc(m.uid) + '" style="background:' + grad(sk, m.slot || 0, 0.82) + ';animation-delay:' + Math.min(i * 30, 300) + 'ms">' +
-        '<span class="mTitle">' + (sk.rowIcons ? '<img class="mIco" src="' + sk.rowIcons[(((m.slot || 0) % sk.rowIcons.length) + sk.rowIcons.length) % sk.rowIcons.length] + '" alt="">' : '') + (m.mark ? markSvg(m.mark, m.markColor || '#E8456B', 18) : '') + '<span>' + esc(m.title || '제목 없음') + '</span>' +
+        '<span class="mTitle">' + (sk.rowIcons ? '<img class="mIco" src="' + sk.rowIcons[(((m.slot || 0) % sk.rowIcons.length) + sk.rowIcons.length) % sk.rowIcons.length] + '" alt="">' : '') + (m.mark ? markSvg(m.mark, m.markColor || '#E8456B', 18) : '') + '<span>' + esc(m.title || '제목 없음') + '</span>' + ftag(m.uid) +
           (q ? '' : '<span class="mFold" role="button" aria-label="' + (open ? '접기' : '펴기') + '" data-fold="' + esc(m.uid) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>') + '</span>' +
         (preview(m) ? '<span class="mBody">' + (m.type === 'check' ? esc(preview(m)) : window.M.previewHTML(preview(m))) + '</span>' : '') +
         (done ? '<span class="mMeta">' + done + '</span>' : '') +
@@ -942,6 +970,7 @@
     };
     if (old) $('dsBtns').querySelector('[data-act=del]').onclick = () => { del(); closeSheet(); renderCal(); };
   }
+  const fOn = () => !!(window.MallangFriends && window.MallangFriends.isOn());
   function renderEvents(focusIdx) {
     const list = st.events[sel] || [];
     const rec = window.M.eventsOn(st.events, sel).filter((x) => !x.own);
@@ -960,6 +989,7 @@
         '<input class="evt" type="time" data-f="t" value="' + esc(/^\d{2}:\d{2}$/.test(e.t) ? e.t : '') + '" aria-label="시간 (비우면 종일)">' +
         '<input class="evn" type="text" data-f="title" value="' + esc(e.title) + '" placeholder="일정 이름" aria-label="일정 이름">' +
         repSel(e) +
+        (fOn() ? '<button class="evsh' + (window.MallangFriends.eventShared(e) ? ' on' : '') + '" type="button" data-act="share" aria-label="친구와 함께 보기">' + I.share + '</button>' : '') +
         '<button class="idel" type="button" data-act="del" aria-label="일정 삭제">' + I.x + '</button>' +
       '</div>').join('');
     renderColorSheet();
@@ -1031,6 +1061,7 @@
     const list = st.events[sel] || [];
     const i = Number(b.closest('.ev').dataset.i);
     if (b.dataset.act === 'color') { palI = palI === i && palK === sel ? -1 : i; palK = sel; renderEvents(); return; }
+    if (b.dataset.act === 'share') { if (!(list[i].title || '').trim()) { toast('일정 이름을 먼저 써 주세요'); return; } window.MallangFriends.shareEvent(sel, i, list[i]); return; }
     if (b.dataset.act === 'del') {
       if (list[i].r && !(await ask('반복 일정을 지울까요?', '"' + (list[i].title || '이름 없음') + '" ' + window.M.REPEAT_NAME[list[i].r] + ' 반복이 모두 지워져요.', '모두 지우기'))) return;
       palI = -1; list.splice(i, 1); if (!list.length) delete st.events[sel]; renderEvents();
@@ -1246,7 +1277,9 @@
 
   // 설정
   function renderSet() {
-    renderInstall();   // 달력에서 바로 설정으로 와도 설치 안내가 맞게
+    renderInstall();
+    $('trashCount').textContent = st.trash.length ? st.trash.length + '개 · 7일 뒤 자동 삭제' : '비어 있어요';
+    if (window.MallangFriends) window.MallangFriends.renderSettings($('socialSet'));   // 달력에서 바로 설정으로 와도 설치 안내가 맞게
     $('acctName').textContent = (session && session.username) || '';
     $('bodyBg').setAttribute('aria-pressed', String(!!prefs.bodyBg));
     if (document.activeElement !== $('fontScale')) $('fontScale').value = prefs.fontScale || 100;
@@ -1354,6 +1387,12 @@
   $('csUp').onclick = () => setCs((prefs.calScale || 100) + 10);
   $('fonts').addEventListener('click', (e) => { const b = e.target.closest('[data-font]'); if (!b) return; prefs.font = b.dataset.font; savePrefs(); applyPrefs(); renderSet(); });
   $('logout').onclick = () => logout(false);
+  // 휴지통은 설정 안에서
+  $('openTrash').onclick = () => { view = 'trash'; render(); window.scrollTo({ top: 0 }); };
+  $('trashBack').onclick = () => { view = 'set'; render(); window.scrollTo({ top: 0 }); };
+  $('openTrashIc').innerHTML = I.trash; $('trashBackIc').innerHTML = I.back;
+  $('edShare').innerHTML = I.share;
+  $('edShare').onclick = () => { const m = ed(); if (!m) return; if (!(m.title || m.text || (m.items || []).some((x) => x.t))) { toast('메모를 먼저 써 주세요'); return; } delete m.isNew; window.MallangFriends.shareMemo(m.uid); };
   $('bodyBg').onclick = () => { prefs.bodyBg = !prefs.bodyBg; savePrefs(); applyPrefs(); renderSet(); };
 
   // ───────── 메모 편집 ─────────

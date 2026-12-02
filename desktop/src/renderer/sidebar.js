@@ -4,6 +4,8 @@
   const { SKINS, FONTS, ICONS, EVENT_COLORS, grad, rgba, esc, dateKey, applyTheme, markSvg, memoOrder } = window.M;
   const $ = (s) => document.getElementById(s);
   const body = document.body, tab = $('tab'), panel = $('panel');
+  const FR = window.MallangFriends || null;
+  const SHARE_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19a5 5 0 0 1 10 0M13.5 18.5a4 4 0 0 1 7 0"/></svg>';
   const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const EV_ORDER = ['lav', 'mint', 'pink', 'sky'];
@@ -112,6 +114,8 @@
     $('vPeople').hidden = view !== 'people';
     $('vStyle').hidden = view !== 'style';
     $('vAcct').hidden = view !== 'acct';
+    $('vFriends').hidden = view !== 'friends';
+    if (FR) { if (view === 'friends') FR.render(); else FR.leaveView(); api.socialCall('mode', [view === 'friends' && isOpen() ? 'open' : 'idle']); }
     renderUpdate();
     if (view === 'acct') renderAcct();
     if (view === 'memo') renderMemos();
@@ -223,6 +227,7 @@
           '<button class="rmain" type="button" data-act="focus" title="메모 보기">' +
             '<span class="rtitle">' + (sk.rowIcons ? '<img class="rico" src="' + sk.rowIcons[(((m.slot || 0) % sk.rowIcons.length) + sk.rowIcons.length) % sk.rowIcons.length] + '" alt="" draggable="false">' : '') + (m.mark ? markSvg(m.mark, m.markColor || '#E8456B', 16) : '') + '<span>' + esc(m.title || '제목 없음') + '</span></span>' +
           '</button>' +
+          (FR && FR.isOn() ? '<button class="ib fsh' + (FR.memoTag(m.uid) ? ' on' : '') + '" type="button" data-act="share" aria-label="친구와 함께 보기" title="친구와 함께 보기">' + SHARE_IC + '</button>' : '') +
           '<button class="ib" type="button" data-act="hide" aria-label="' + (m.hidden ? '다시 보이기' : '숨기기') + '" title="' + (m.hidden ? '다시 보이기' : '숨기기') + '">' + (m.hidden ? ICONS.eyeOff : ICONS.eye) + '</button>' +
           '<button class="ib del" type="button" data-act="del" aria-label="삭제" title="삭제">' + ICONS.trash + '</button>' +
         '</div>';
@@ -471,6 +476,7 @@
     if (act === 'fold') api.update(id, { folded: !m.folded });
     if (act === 'focus') api.focus(id);
     if (act === 'hide') api.update(id, { hidden: !m.hidden });
+    if (act === 'share' && FR) FR.shareMemo(m.uid);
     if (act === 'del') {
       askConfirm('이 메모를 삭제할까요?', '"' + (m.title || '제목 없음') + '" 메모는 휴지통에서 7일 동안 되살릴 수 있어요.', '삭제').then((ok) => { if (ok) api.remove(id); });
     }
@@ -777,6 +783,7 @@
         '<input class="evt" type="time" data-f="t" value="' + esc(/^\d{2}:\d{2}$/.test(ev.t) ? ev.t : '') + '" aria-label="시간 (비우면 종일)">' +
         '<input class="evn" type="text" data-f="title" value="' + esc(ev.title) + '" placeholder="일정 이름" spellcheck="false" aria-label="일정 이름">' +
         repSel(ev) +
+        (FR && FR.isOn() ? '<button class="ib fsh' + (FR.eventShared(ev) ? ' on' : '') + '" type="button" data-act="share" aria-label="친구와 함께 보기" title="친구와 함께 보기">' + SHARE_IC + '</button>' : '') +
         '<button class="ib" type="button" data-act="del" aria-label="일정 삭제" title="삭제">' + ICONS.x + '</button>' +
       '</div>' + (palI === i && palK === sel ? window.M.evPaletteHTML(ev.c) : '')
     ).join('');
@@ -842,6 +849,12 @@
       saveEvents(true); return;
     }
     const i = Number(b.closest('.ev').dataset.i);
+    if (b.dataset.act === 'share' && FR) {
+      if (!String((evList[i] || {}).title || '').trim()) { fToast('일정 이름을 먼저 써 주세요'); return; }
+      saveEvents(true);
+      setTimeout(() => FR.shareEvent(sel, i, evList[i]), 120);
+      return;
+    }
     if (b.dataset.act === 'color') { palI = palI === i && palK === sel ? -1 : i; palK = sel; renderEvents(); const pal = document.querySelector('.evpal'); if (pal) { pal.classList.add('pop'); pal.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; }
     if (b.dataset.act === 'del') {
       const del = () => { palI = -1; evList.splice(i, 1); renderEvents(); saveEvents(true); };
@@ -1288,6 +1301,7 @@
   // ───────── 연결 ─────────
   api.onCmd((c) => {
     if (c.type === 'open') { open(); api.sideFocus(); }
+    if (c.type === 'openFriends' && FR && FR.isOn()) { open(); api.sideFocus(); view = 'friends'; renderAll(); }
     if (c.type === 'planner') { body.classList.toggle('plOpen', !!c.open); $('ptab').setAttribute('aria-expanded', String(!!c.open)); }
   });
   // 주간 플래너 탭
@@ -1296,7 +1310,61 @@
     if (isOpen() && !pinned()) { body.classList.remove('open'); tab.setAttribute('aria-expanded', 'false'); setTimeout(() => api.plannerToggle(true), 360); return; }
     api.plannerToggle();
   });
+  // ───────── 친구 (테스터 계정에만) — 화면은 friends.js, 서버·잠금은 메인 프로세스 ─────────
+  function proxyEngine(onChange) {
+    const S2 = { ok: false, ready: false, admin: false, open: false, friends: new Map(), msgs: new Map(), shares: new Map() };
+    const load = (sn) => {
+      if (!sn) return;
+      S2.ok = !!sn.ok; S2.ready = !!sn.ready; S2.admin = !!sn.admin; S2.open = !!sn.open;
+      S2.friends = new Map((sn.friends || []).map((f) => [f.uid, f]));
+      S2.msgs = new Map((sn.msgs || []).map((m) => [m.id, m]));
+      S2.shares = new Map((sn.shares || []).map((x) => [x.id, x]));
+    };
+    api.onSocial((p) => {
+      if (!p) return;
+      load(p.snap);
+      if (p.snap && p.snap.ready && !FR.isOn()) { startFriends(true); return; }   // 로그인 뒤에 켜짐
+      if (p.snap && !p.snap.ok && FR.isOn()) { FR.stop(); renderAll(); return; }
+      if (p.ch) onChange(p.ch);
+    });
+    const call = async (name, ...args) => { const r = await api.socialCall(name, args); if (r && r.snap) load(r.snap); return r ? r.r : null; };
+    const sharesOf = (kind, ref) => [...S2.shares.values()].filter((x) => x.out && x.kind === kind && x.owner_ref === ref && (x.status === 'pending' || x.status === 'accepted'));
+    const names = ['friendRequest', 'friendRespond', 'friendRemove', 'send', 'markRead', 'readOne', 'hide', 'shareCreate', 'shareUpdate', 'shareRespond', 'shareSeen', 'shareEnd', 'admin'];
+    const eng = { S: S2, init: async () => { await call('init'); return S2; }, poll: () => call('poll'), sharesOf, pushOwned: async () => null };
+    for (const n of names) eng[n] = (...a) => call(n, ...a);
+    return eng;
+  }
+  const memoDataPc = (m) => ({ title: m.title || '', text: m.text || '', items: (m.items || []).map((x) => ({ t: x.t, d: !!x.d })), type: m.type || 'text', table: m.type === 'table' ? m.table || null : null });
+  let fToastT = 0;
+  function fToast(t) { const el = $('fToast'); el.textContent = t; el.classList.add('show'); clearTimeout(fToastT); fToastT = setTimeout(() => el.classList.remove('show'), 2400); }
+  let friendsStarted = false;
+  function startFriends(force) {
+    if (!FR || (friendsStarted && !force)) return;
+    friendsStarted = true;
+    FR.setup({
+      engine: proxyEngine, passivePoll: true, homeView: 'memo',
+      layer: () => panel,
+      view: () => view, setView: (v) => { view = v; renderAll(); }, render: () => renderAll(),
+      toast: fToast, ask: (t, d, y) => askConfirm(t, d, y), esc, dateKey, EVENT_COLORS,
+      openEditor: (uid) => { const m = (S.memos || []).find((x) => x.uid === uid); if (m) api.focus(m.id); },
+      openDate: (k) => { const p = k.split('-').map(Number); sel = k; calY = p[0]; calM = p[1] - 1; view = 'cal'; renderAll(); },
+      repeatName: (r) => (r ? window.M.REPEAT_NAME[r] || r : '안 함'),
+      username: () => (S && S.cloud && S.cloud.username) || '',
+      idle: () => isOpen() && $('sConfirm').hidden,
+      showTab: (on) => { $('fTab').hidden = !on; },
+      badgeEl: () => $('fTab').querySelector('.tbadge'),
+      callBot: (b) => api.socialCall('bot', [b]).then((r) => (r ? r.r : null)),
+      data: {
+        memos: () => (S.memos || []).map((m) => ({ uid: m.uid, title: m.title, mt: m.updated || m.created || 0, data: memoDataPc(m) })),
+        memo: (uid) => { const m = (S.memos || []).find((x) => x.uid === uid); return m ? { uid, title: m.title, mt: m.updated || 0, data: memoDataPc(m) } : null; },
+        findEvent: (ref) => { for (const [k, list] of Object.entries(S.events || {})) { const i = (list || []).findIndex((e) => e.sid === ref); if (i >= 0) return { k, i, ev: list[i] }; } return null; },
+        events: () => { const today = dateKey(new Date()); return Object.keys(S.events || {}).filter((k) => k >= today).sort().slice(0, 60).flatMap((k) => S.events[k].map((ev, i) => ({ k, i, ev }))).slice(0, 40); },
+        ensureSid: async (k, i, fresh) => { const r = await api.socialCall('ensureSid', [k, i, !!fresh]); const sid = r ? r.r : null; if (sid && evKey === k && evList[i]) evList[i].sid = sid; return sid; },
+        writeLocal: async (sh, data) => { const r = await api.socialCall('writeLocal', [{ kind: sh.kind, recip_ref: sh.recip_ref || null }, data]); return r ? r.r : null; }
+      }
+    }).then(() => renderAll());
+  }
   api.onState((s) => { S = s; renderAll(); });
-  api.init().then((s) => { S = s; renderAll(); });
+  api.init().then((s) => { S = s; renderAll(); startFriends(); });
   setInterval(() => { if (isOpen()) renderAll(); }, 60000);
 })();

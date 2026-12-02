@@ -164,6 +164,11 @@
     }
   }
 
+  // 서버 함수 부르기 (친구 기능 등)
+  function rpc(holder, name, args) {
+    return authed(holder, '/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(args || {}) });
+  }
+
   async function pull(holder, sinceIso) {
     const out = [];
     let since = sinceIso || '1970-01-01T00:00:00Z';
@@ -264,5 +269,5 @@
 
   const uid = () => (globalThis.crypto.randomUUID ? globalThis.crypto.randomUUID() : toHex(globalThis.crypto.getRandomValues(new Uint8Array(16))));
 
-  return { getShared, putShared, isAdmin, CONFIG, deriveKeys, importKey, encrypt, decrypt, signup, login, refresh, pull, push, syncOnce, message, normUser, validUser, uid, toB64, fromB64, CloudError };
+  return { rpc, getShared, putShared, isAdmin, CONFIG, deriveKeys, importKey, encrypt, decrypt, signup, login, refresh, pull, push, syncOnce, message, normUser, validUser, uid, toB64, fromB64, CloudError };
 });

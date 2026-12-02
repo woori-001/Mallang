@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('api', {
   init: () => ipcRenderer.invoke('init'),
   onState: (cb) => ipcRenderer.on('state', (e, s) => cb(s)),
   onCmd: (cb) => ipcRenderer.on('cmd', (e, c) => cb(c)),
+  socialCall: (name, args) => ipcRenderer.invoke('social:call', name, args || []),
+  onSocial: (cb) => ipcRenderer.on('social', (e, p) => cb(p)),
   onHostOpen: (cb) => ipcRenderer.on('host:open', (e, d) => cb(d)),
   hostReady: () => ipcRenderer.send('host:ready'),
 

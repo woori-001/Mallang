@@ -1,0 +1,51 @@
+/* 친구 탭 — PC 목록바용 (모바일 friends.css 위에 덮어씀) */
+.segb { position: relative; }
+.segb .tbadge { position: absolute; top: -3px; right: -1px; left: auto; min-width: 15px; height: 15px; line-height: 15px; font-size: 9.5px; padding: 0 4px; }
+#vFriends { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 60px; }
+#vFriends .seg { margin-bottom: 10px; }
+#vFriends .segb { font-size: 12.5px; }
+.panel .fRoom, .panel .fSheet, .panel .dim, .panel #fDim2 { position: absolute; }
+.panel .fRoom { inset: 0; border-radius: 24px 0 0 24px; overflow: hidden; background: rgba(var(--glass), .98); }
+.panel .fRoom::before { display: none; }
+.panel .rTop { padding: 12px 12px 10px; }
+.panel .rIn { padding: 8px 10px 10px; }
+.panel .dim, .panel #fDim2 { inset: 0; border-radius: 24px 0 0 24px; }
+.panel .fSheet { left: 0; right: 0; bottom: 0; max-height: 86%; border-radius: 22px 0 0 22px; padding-bottom: 16px; }
+.panel .chgPop { position: absolute; left: 12px; right: 12px; top: 50%; }
+.panel .fabNote { position: absolute; right: 18px; bottom: 18px; height: 42px; font-size: 13.5px; }
+.fToast { position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 12px); max-width: 280px; padding: 9px 14px; border-radius: 14px; background: rgba(40, 34, 60, .88); color: #fff; font-size: 12.5px; line-height: 1.45; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .3s var(--ease); z-index: 60; text-align: center; }
+.fToast.show { opacity: 1; transform: translate(-50%, 0); }
+/* 모바일에만 있던 공통 모양 */
+.panel .smallPrimary { height: 34px; border: none; border-radius: 12px; background: var(--accent); color: var(--on); font-size: 13px; font-weight: 700; padding: 0 12px; box-shadow: 0 4px 10px var(--glow); }
+.panel .iconBtn { width: 34px; height: 34px; border: none; border-radius: 11px; background: transparent; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.panel .iconBtn:hover { background: rgba(var(--glass), .8); }
+.panel .textBtn { border: none; background: transparent; color: var(--sub); font-size: 12.5px; padding: 6px 8px; border-radius: 9px; }
+.panel .small { font-size: 11.5px; color: var(--sub); line-height: 1.55; }
+.panel .center { text-align: center; }
+.panel .fAdd .search { height: 38px; border-radius: 13px; margin: 0; }
+.panel .fAdd .smallPrimary { height: 38px; border-radius: 13px; }
+.panel .fCard { border-radius: 18px; padding: 10px 12px; }
+.panel .fAv { width: 36px; height: 36px; font-size: 14px; }
+.panel .fAv.sm { width: 26px; height: 26px; font-size: 11px; }
+.panel .fIb { width: 30px; height: 30px; border-radius: 10px; }
+.panel .fIb svg { width: 16px; height: 16px; }
+.panel .fWho b { font-size: 13.5px; }
+.panel .fWho span { font-size: 11.5px; }
+.panel .fMini { height: 30px; font-size: 12px; padding: 0 10px; }
+.panel .fH { font-size: 12px; margin: 14px 4px 6px; }
+.panel .nItem { padding: 11px 13px; border-radius: 16px; }
+.panel .nItem .tt { font-size: 13.5px; }
+.panel .nItem .pv { font-size: 12.5px; }
+.panel .bub { font-size: 13px; padding: 8px 11px; }
+.panel .shareCard { width: 210px; }
+.panel .rIn textarea { font-size: 13px; min-height: 38px; padding: 9px 14px; }
+.panel .rIn .fIb { width: 38px; height: 38px; }
+.panel .fInp { font-size: 13.5px; padding: 9px 12px; }
+.panel .fGo { height: 42px; font-size: 14px; }
+.panel .noteBtns button { height: 40px; font-size: 13.5px; }
+.panel .noteView h3 { font-size: 16px; }
+.panel .noteView .bd { font-size: 13.5px; }
+.panel .empty { text-align: center; padding: 24px 8px; line-height: 1.6; }
+/* 메모·일정 줄의 함께 보기 버튼 */
+.ib.fsh { color: var(--sub); }
+.ib.fsh.on { color: var(--a1); background: color-mix(in srgb, var(--a1) 13%, transparent); }

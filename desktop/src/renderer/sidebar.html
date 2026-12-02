@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="table.css">
 <link rel="stylesheet" href="sidebar.css">
 <link rel="stylesheet" href="skins.css">
+<link rel="stylesheet" href="friends.css">
+<link rel="stylesheet" href="friends-pc.css">
 </head>
 <body>
 <div id="slider" class="slider">
@@ -35,10 +37,15 @@
     <div class="seg" role="tablist" aria-label="보기">
       <button class="segb" type="button" role="tab" data-tab="memo">메모</button>
       <button class="segb" type="button" role="tab" data-tab="cal">캘린더</button>
+      <button id="fTab" class="segb" type="button" role="tab" data-tab="friends" hidden>친구<i class="tbadge" hidden></i></button>
       <button class="segb" type="button" role="tab" data-tab="people">연락망</button>
       <button class="segb" type="button" role="tab" data-tab="style">꾸미기</button>
       <button class="segb" type="button" role="tab" data-tab="acct">계정</button>
     </div>
+
+    <!-- 친구 (테스터만) -->
+    <section id="vFriends" class="view" hidden></section>
+    <div id="fToast" class="fToast" role="status" aria-live="polite"></div>
 
     <!-- 메모 -->
     <section id="vMemo" class="view">
@@ -379,6 +386,9 @@
   </aside>
 </div>
 <script src="common.js"></script>
+<script src="cloud-core.js"></script>
+<script src="social-core.js"></script>
+<script src="friends.js"></script>
 <script src="sidebar.js"></script>
 </body>
 </html>

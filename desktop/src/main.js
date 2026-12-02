@@ -3,6 +3,8 @@
 // 메모 창, 목록바, 오늘 일정 위젯, 트레이 아이콘, 자동 저장을 관리합니다.
 const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, nativeImage, shell, dialog, safeStorage, powerMonitor, clipboard } = require('electron');
 const Cloud = require('./cloud-core');
+if (process.env.MALLANG_TEST_CLOUD) Cloud.CONFIG.url = process.env.MALLANG_TEST_CLOUD;   // 자동 테스트용 가짜 서버
+const SocialHost = require('./social-host');
 const { Notification } = require('electron');
 let autoUpdater = null;
 try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { /* 개발 실행에서는 없을 수 있음 */ }
@@ -585,6 +587,7 @@ function touch(m) {
   m.mt = Math.max(Date.now(), (m.mt || 0) + 1);
   m.dirty = true;
   scheduleSync();
+  if (social) social.memoChanged(m);
 }
 
 function updateMemo(id, patch) {
@@ -2351,6 +2354,42 @@ ipcMain.on('update:apply', applyUpdate);
 // ───────────────────────── 계정 · 동기화 ─────────────────────────
 // 메모 내용은 비밀번호로 만든 열쇠로 이 PC 안에서 잠근 뒤 서버에 올라갑니다.
 let cloudKey = null;              // 잠금 열쇠 (메모리에만)
+// 친구 기능 (테스터 계정에만): 서버·잠금은 social-host, 화면은 목록바의 friends.js
+let socialMode = 'idle';
+var social = SocialHost({   // var: 위쪽 함수(touch·markEvent)가 먼저 불려도 안전하게
+  holder: () => holder, getKey: () => cloudKey, store: () => store,
+  sendToUi: (ch, payload) => { if (side && !side.isDestroyed()) side.webContents.send(ch, payload); },
+  uiOpen: () => socialMode !== 'idle' && side && !side.isDestroyed() && side.isFocused(),
+  notify: (title, body) => {
+    try {
+      if (!Notification.isSupported()) return;
+      const n = new Notification({ title, body, icon: path.join(__dirname, 'tray@2x.png'), silent: false });
+      n.on('click', () => { if (side && !side.isDestroyed()) side.webContents.send('cmd', { type: 'openFriends' }); });
+      n.show();
+    } catch (e) { /* 무시 */ }
+  },
+  createMemo: (data) => {
+    const id = createMemo({ title: String(data.title || '').slice(0, 200), text: String(data.text || '') });
+    const m = getMemo(id);
+    if (m && data.type === 'check') { m.type = 'check'; m.items = sanitizeItems(data.items); }
+    if (m && data.type === 'table' && data.table) { m.type = 'table'; m.table = sanitizeTable(data.table); }
+    if (m) { touch(m); save(); broadcast(); }
+    return m ? m.uid : null;
+  },
+  touchMemo: (m) => touch(m), markEvent: (k) => markEvent(k), save: () => save(), broadcast: () => broadcast(),
+  sanitizeEvent: (ev) => cleanEvent(ev)
+});
+ipcMain.handle('social:call', async (e, name, args) => {
+  if (name === 'mode') socialMode = ['room', 'open'].includes(args && args[0]) ? args[0] : 'idle';
+  if (name === 'bot') {
+    if (!holder.session) return { r: null };
+    try {
+      const r = await fetch(Cloud.CONFIG.url + '/functions/v1/mallang-bot', { method: 'POST', headers: { apikey: Cloud.CONFIG.key, Authorization: 'Bearer ' + holder.session.access, 'Content-Type': 'application/json' }, body: JSON.stringify((args && args[0]) || { action: 'tick' }) });
+      return { r: await r.json().catch(() => null) };
+    } catch (err) { return { r: null }; }
+  }
+  try { return await social.call(name, args); } catch (err) { return { r: { error: 'failed' } }; }
+});
 let syncTimer = null, syncing = false, syncAgain = false;
 const cloudRun = { state: 'off', lastSync: 0, message: '' };
 const holder = {
@@ -2384,6 +2423,7 @@ function markEvent(k) {
   const prev = store.evMeta[k] || {};
   store.evMeta[k] = { ...prev, mt: Math.max(Date.now(), (prev.mt || 0) + 1), dirty: true };
   scheduleSync();
+  if (social) social.eventsChanged();
 }
 
 function cloudInfo() {
@@ -2425,6 +2465,7 @@ async function cloudStart() {
   holder.session = { access: c.access, refresh: c.refresh, exp: c.exp || 0, userId: c.userId };
   setCloud('idle');
   scheduleSync(500);
+  setTimeout(() => social.start(), 3000);
 }
 
 // ───────── 배치·꾸미기 맞추기 (같은 계정이면 어느 PC에서든 같은 배치) ─────────
@@ -2700,6 +2741,7 @@ const cleanEvent = (ev) => {
     o.r = ev.r;
     if (Array.isArray(ev.x)) o.x = ev.x.filter((k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(-400);
   }
+  if (ev && typeof ev.sid === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(ev.sid)) o.sid = ev.sid;   // 친구와 함께 보는 일정 표시
   return o;
 };
 const sanitizeEvents = (a) => (Array.isArray(a) ? a.slice(0, 50).map(cleanEvent) : []);
@@ -2958,6 +3000,7 @@ async function cloudSignIn(mode, username, password) {
     save();
     setCloud('idle');
     scheduleSync(100);
+    setTimeout(() => social.start(), 3000);
     return { ok: true };
   } catch (e) {
     return { error: Cloud.message(e) };
@@ -3011,6 +3054,7 @@ function clearLocalUserData() {
 
 function cloudLogout(keepName) {
   clearTimeout(syncTimer);
+  social.stop();
   const name = store.cloud.username;
   store.cloud = keepName ? { username: name } : {};
   holder.session = null;
