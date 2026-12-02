@@ -304,6 +304,8 @@ html.sk-ninja .pinbtn { background: var(--nj-char2); color: #EEE6DA; border-radi
 html.sk-ninja .seg { background: transparent; box-shadow: inset 0 -2px 0 #3E3946; border-radius: 0; padding: 0; }
 html.sk-ninja .segb { font: 400 15px 'Do Hyeon', sans-serif; letter-spacing: .4px; color: #9D93A8; border-radius: 0; background: transparent; box-shadow: none; }
 html.sk-ninja .segb.on { color: var(--nj-or2); background: transparent; box-shadow: inset 0 -3px 0 var(--nj-or); }
+html.sk-ninja .panel > .seg .segb, html.sk-ninja .panel .seg[role="tablist"] .segb { white-space: nowrap; }
+html.sk-ninja .panel .seg[role="tablist"]:has(#fTab:not([hidden])) .segb { font-size: 13.5px; letter-spacing: 0; padding-left: 0; padding-right: 0; }   /* 친구 탭이 생기면 6칸 — 한 줄에 들어가게 */
 html.sk-ninja .panel .primary, html.sk-ninja .panel .smallprimary { background: var(--nj-or); color: var(--nj-ink); border: 2px solid #000; box-shadow: 0 3px 0 #000; font-family: 'Do Hyeon', sans-serif; font-weight: 400; font-size: 15px; border-radius: 10px; }
 html.sk-ninja .panel .search { background: #1B1920; box-shadow: inset 0 0 0 1.5px #3E3946; border-radius: 10px; }
 html.sk-ninja .panel .search input { color: #EEE6DA; }
@@ -318,7 +320,7 @@ html.sk-ninja .panel .rico { width: 24px; height: 24px; }
 html.sk-ninja .panel .gico { width: 26px; height: 26px; }
 html.sk-ninja .panel .foot { color: #8A8094; }
 /* 목록바 안 밝은 카드 (달력·설정 칸 등) */
-html.sk-ninja .panel .calcard, html.sk-ninja .panel .box, html.sk-ninja .panel .alBox, html.sk-ninja .panel .ev, html.sk-ninja .panel .toggle:not(.mini), html.sk-ninja .panel .acHero, html.sk-ninja .panel .bkForm, html.sk-ninja .panel .gvSec, html.sk-ninja .panel .thInfo {
+html.sk-ninja .panel .calcard, html.sk-ninja .panel .box, html.sk-ninja .panel .alBox, html.sk-ninja .panel .ev, html.sk-ninja .panel .toggle:not(.mini), html.sk-ninja .panel .acHero, html.sk-ninja .panel .bkForm, html.sk-ninja .panel .gvSec, html.sk-ninja .panel .thInfo, html.sk-ninja .panel .meRow, html.sk-ninja .panel .winPref {
   --ink: #2B2420; --sub: #8E8274; color: var(--ink); background: var(--nj-cream); border-radius: 12px; box-shadow: 0 0 0 2px #000; }
 html.sk-ninja .panel .wdays { background: var(--nj-char); color: #fff; border-radius: 6px; padding: 4px 0; margin-bottom: 4px; border: none; }
 html.sk-ninja .panel .day.today { box-shadow: inset 0 0 0 2px var(--nj-or); }
